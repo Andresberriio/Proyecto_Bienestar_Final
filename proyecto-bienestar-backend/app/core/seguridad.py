@@ -2,31 +2,32 @@ from datetime import datetime, timedelta, UTC
 from typing import Optional
 from jose import jwt, JWTError
 from .configuracion import CLAVE_SECRETA, ALGORITMO, MINUTOS_EXPIRACION_TOKEN
-from passlib.context import CryptContext
+
+# --- CAMBIO 1: Importar bcrypt directamente ---
+import bcrypt
+
 from fastapi import Depends, HTTPException, status, Query
 from fastapi.security import OAuth2PasswordBearer
 from app.models.usuario import Usuario
 from app.data.usuarios_data import obtener_usuario_por_identificacion
 
 
-contexto = CryptContext(
-    schemes=["bcrypt"],
-    deprecated="auto"
-)
-
 def encriptar_contrasena(contrasena: str) -> str:
-    """Encripta una contraseña usando passlib, truncando a 72 bytes."""
-    contrasena_truncada_bytes = contrasena.encode('utf-8')[:72]
-    return contexto.hash(contrasena_truncada_bytes)
+    """Encripta una contraseña usando bcrypt directamente."""
+    password_bytes = contrasena.encode('utf-8')[:72]
+    salt = bcrypt.gensalt()
+    hashed_bytes = bcrypt.hashpw(password_bytes, salt)
+    return hashed_bytes.decode('utf-8')
 
 def verificar_contrasena(contrasena: str, hash_guardado: str) -> bool:
-    """Verifica si una contraseña coincide con su hash, truncando a 72 bytes."""
+    """Verifica si una contraseña coincide con su hash usando bcrypt."""
     try:
-        contrasena_truncada_bytes = contrasena.encode('utf-8')[:72]
+        password_bytes = contrasena.encode('utf-8')[:72]
+        hash_bytes = hash_guardado.encode('utf-8')
         
-        return contexto.verify(contrasena_truncada_bytes, hash_guardado)
+        return bcrypt.checkpw(password_bytes, hash_bytes)
     except Exception as e:
-        print(f"Error al verificar hash (passlib con truncamiento): {e}")
+        print(f"Error al verificar hash (bcrypt): {e}")
         return False
 
     
